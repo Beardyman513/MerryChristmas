@@ -49,7 +49,7 @@ THE SOFTWARE.
 </script>
 <script>
 (async()=>{
- const config={"version":"vf0397d09cc","parts":[98304,98304,98304,98304,98304,98304,98304,92102],"title":"g8Ku8nH7KbkNhJ3VGflu0bOwjl5079H0vSQ0wc58jXPJJNwJJ0kHl90Bv9rKNRbDiSC99gMgfA=="};
+ const config={"version":"vf0397d09cc","parts":[98304,98304,98304,98304,98304,98304,98304,92102],"sound":"3c1b2012fa1e3116","title":"alC+egVS29onawbxUU1ZvclQY6J3hRQyio66uO3yTE7NEl+CgxheHbuEKBv2B0gBWTC3/nHWjg==","originals":"f9se4cHBanjE2n3LFH6Ma4/k84T0mtnzl/tRI8+uvr8IzbDPyy+HwMvus9VxAHdF0JJDgmwxaUFSCyfNW+IgvuYEPnVxrMvVMSEY7JMH/Ey+UaZsaHFxljOmpVVcu5sB9h66kALUn0jZCoY7SakRTpU+c0raAf47sr2CjzDQ/hFZ/FThR2Bp/kkIgHpUF0341tCsdygO5zmvXgPHF16PmS9HHTu2/zZM3P4U94c1OOWRziyBESV1mY3H2XL2zrJqkOdiBLQ84udb13C2WSGaQ53UAW9TG7oMGP/6K15Pd9OC+eGVLOdlbJmpjG++DVoOR/DBwWYuS2B9KRiN55CMfnXKxwRJ1FcW8nNApRv4lsUKwR2wnk+SMhuvBNle1gl4oZ865K/AERyi27U2NI4PWWmU3k7ESf2zGdTLQ4bELy98o666JCfIB0m6Shz72mGfegFiVmOTWRkxlwMwaruojVJsYCodRWyu/xytD27syNEpucnT+kzYDkh35eF5tyTEjnzID6R1Ur+Oh4k6MYDthD3LGYss7Jp/ByYqonuptZqAh6dv5PYAKT7KD+MJie31tjGgxDU0XWa49Y0Hqx2TL6o5BkJPZuxIULhJrxG0oyxqrLpnPJgdJFS54GZnF1Vcdyv0MDosOW1ImfDZkyEiF2OACc2OMQ6xhIvea1Ndd/jfO58jyl/pys7Nx/zQG4PAvTowtA6k1/d60jhAuU0i+77iTpVDofeFKqvj76n0KdYLaaQk2jtu3TdxWw5QwPTNkUUk+qmdY0i03P2Kbc0a98yPx1N4a7hpOtBnTgTQ779a7htiNG0mNStImVILeZrNEbYgs9carxQgYUii7wpKnBCfnBNyLu15u18AAS0COE36rEzriEYaIzvUm408BpZmyg6xAULnBDk7Gbj6cNsMgO666m17Vy/jkNXfx1GB7jUFaCYTadprEWqaN39y3FzXhhgv3AY04lWMvFaSO2LXHB8N1aHs2WNtY9ABF+iCK3CiOgxKxgGOyzAAUSOdMMG0gv3+56GKjymGQF7eMQ/kflLRG369HE8JnHuMTO1l5A0ClXXtUtfP1mGL"};
  const $=s=>document.querySelector(s),status=$('p'),bar=$('progress'),hint=$('small'),retry=$('button');
  const advice='可以切换 Wi-Fi 或流量再试。在微信里，也可以点右上角「…」用浏览器打开。';
  const fail=(message,detail='')=>{status.textContent=message;bar.hidden=true;hint.textContent=detail};
@@ -71,12 +71,13 @@ THE SOFTWARE.
    restart();req.send();
   });
  }
- let key;
+ let key,originals;
  function unlock(file,data){return crypto.subtle.decrypt({name:'AES-GCM',iv:data.subarray(0,12),additionalData:new TextEncoder().encode(file)},key,data.subarray(12))}
  try{
   const binary=token.replace(/-/g,'+').replace(/_/g,'/')+'=';
   key=await crypto.subtle.importKey('raw',Uint8Array.from(atob(binary),c=>c.charCodeAt(0)),'AES-GCM',false,['decrypt']);
   $('h1').textContent=decoder.decode(await unlock('title',Uint8Array.from(atob(config.title),c=>c.charCodeAt(0))));
+  originals=JSON.parse(decoder.decode(await unlock('originals',Uint8Array.from(atob(config.originals),c=>c.charCodeAt(0)))));
   try{sessionStorage.setItem(storage,token)}catch{}
  }catch{return fail('链接不完整，请重新扫描海报')}
  const path=file=>config.version+'-'+file;
@@ -111,17 +112,113 @@ THE SOFTWARE.
   async function asset(file,external=false){return unlock(file,await download(external?file:path(file),null,24000))}
   const asURL=(data,type)=>URL.createObjectURL(new Blob([data],{type}));
   window.loadWinterVision=async()=>asURL(await asset('sky.bin',true),'text/javascript');
-  window.winterSound=async()=>asURL(await asset('snow.bin',true),'audio/mpeg');
+  window.winterSound=async()=>{
+   const file='snow.bin',url=new URL(file+'?v='+config.sound,location.href).href;
+   let cache;
+   try{
+    cache=await caches.open('winter-music:'+new URL('.',location.href).pathname);
+    const saved=await cache.match(url);
+    if(saved)return asURL(await unlock(file,new Uint8Array(await saved.arrayBuffer())),'audio/mpeg');
+   }catch{/* Browsers with restricted storage can still play from the network. */}
+   const encrypted=await download(url,null,24000);
+   const audio=await unlock(file,encrypted);
+   if(cache)cache.put(url,new Response(encrypted)).catch(()=>{});
+   return asURL(audio,'audio/mpeg');
+  };
   const pictures=new Map();
+  async function fetchPart(file,isSource){
+   for(let n=0;;n++){
+    try{
+     const url=(isSource?file:path(file))+(n?'?retry='+Date.now():'');
+     return await unlock(file,await download(url,null,12000));
+    }catch(error){
+     if(n>=2)throw error;
+     await new Promise(resolve=>setTimeout(resolve,400*(n+1)));
+    }
+   }
+  }
+  function image(file,original=false,progress){
+   const source=original&&originals[file],id=source?source.label:file;
+   if(!pictures.has(id)){
+    const load=async()=>{
+     const pieces=[];
+     if(!source)pieces.push(await fetchPart(file,false));
+     else{
+      let next=0,loaded=0;
+      async function worker(){
+       while(next<source.parts){
+        const i=next++;
+        pieces[i]=await fetchPart(source.label+'-'+i+'.bin',true);
+        loaded+=pieces[i].byteLength;
+        if(progress)progress(Math.floor(100*loaded/source.bytes));
+       }
+      }
+      await Promise.all([worker(),worker()]);
+     }
+     const url=URL.createObjectURL(new Blob(pieces,{type:file.startsWith('g')?'image/webp':'image/jpeg'}));
+     return url;
+    };
+    pictures.set(id,load().catch(e=>{pictures.delete(id);throw e}));
+   }
+   return pictures.get(id);
+  }
+  const large=file=>originals[file]?.bytes>1000000;
+  const best=file=>image(file,!large(file));
+  let current,indicator;
+  function control(){
+   if(!indicator){
+    indicator=document.createElement('button');
+    indicator.id='photoQuality';indicator.type='button';
+    indicator.style.cssText='position:fixed;z-index:8;left:50%;transform:translateX(-50%);top:var(--top);height:40px;background:#09172bc9;color:#ffebc7;border-radius:24px;padding:0 14px;font:13px system-ui;white-space:nowrap;pointer-events:auto';
+    $('#photoView').appendChild(indicator);
+   }
+   return indicator;
+  }
   window.winterPhoto=async(id,img,src,type)=>{
    const file=window.winterFiles[id];if(!file)return;
-   try{
-    if(!pictures.has(file))pictures.set(file,asset(file).then(data=>asURL(data,type)));
-    const url=await pictures.get(file);if(img.src!==src)return;
-    const hi=new Image();hi.src=url;
-    await hi.decode();setTimeout(()=>{if(img.src===src)img.src=url},150);
-   }catch{pictures.delete(file)}
+   if(type==='image/webp'){
+    try{const url=await image(file);if(img.src===src)img.src=url}catch{}
+    return;
+   }
+   const session=current={},button=control();
+   const active=()=>current===session&&!$('#photoView').hidden&&img.closest('.active');
+   function message(text,action=null){
+    if(current!==session)return;
+    button.textContent=text;button.hidden=!text||document.body.classList.contains('touring');
+    button.disabled=!action;button.onclick=action;
+   }
+   async function display(full=false){
+    const original=full||!large(file),data=originals[file];
+    message(original?'原图加载中…':'高清加载中…');
+    try{
+     const url=await image(file,original,n=>{if(active())message('原图加载中 '+n+'%')});
+     if(!active())return;
+     const hi=new Image();hi.src=url;
+     try{await hi.decode()}catch(error){pictures.delete(original&&data?data.label:file);throw error}
+     if(!active())return;
+     img.src=url;
+     if(original)message('');
+     else message(`查看原图 · ${(data.bytes/1048576).toFixed(1)} MB`,()=>display(true));
+    }catch{if(active())message((original?'原图':'高清图')+'未加载，点击重试',()=>display(full))}
+   }
+   display(large(file)&&pictures.has(originals[file].label));
+   const order=window.GIFT.photos,i=order.findIndex(p=>p.id===id);
+   for(const step of [1,-1])best(window.winterFiles[order[(i+step+order.length)%order.length].id]).catch(()=>{});
   };
+  // Warm up the gallery in order while the tree is forming. Never block the cover.
+  let started=false;
+  document.addEventListener('click',event=>{
+   if(started||!event.target.closest('#openGift,#autoBrowse,#toggle'))return;
+   started=true;
+   const queue=window.GIFT.photos.map(p=>window.winterFiles[p.id]);
+   async function warm(){
+    while(queue.length){
+     const file=queue.shift();
+     try{await best(file)}catch{return}
+    }
+   }
+   warm();warm();
+  },true);
   setTimeout(async()=>{
    try{const style=document.createElement('style');style.textContent=decoder.decode(inflate(new Uint8Array(await asset('f.bin'))));document.head.append(style)}catch{}
   },800);
