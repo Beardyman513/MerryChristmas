@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#030817">
-<title>平安夜 · 一份圣诞礼物</title>
+<title>珉的圣诞树</title>
 <link rel="icon" href="data:,">
 <style>
 body{margin:0;background:#030817;color:#ffe6be;font:17px/1.8 'Songti SC','SimSun',serif;text-align:center}
@@ -109,7 +109,7 @@ THE SOFTWARE.
   if(failed){status.textContent='加载暂停 · '+bar.value+'%';hint.textContent=advice;retry.hidden=false;return}
   try{
    const data=new Uint8Array(total);let offset=0;for(const chunk of parts){data.set(chunk,offset);offset+=chunk.length}
-   const html=decoder.decode(inflate(new Uint8Array(await unlock('main',data))));
+   const html=decoder.decode(inflate(new Uint8Array(await unlock('main',data)))).replace(/<title>[^<]*<\/title>/i,()=>document.querySelector('title').outerHTML);
    document.open();install();document.write(html);document.close();
   }catch{parts.fill(null);count.fill(0);fail('加载不完整，请重试',advice);retry.hidden=false}
  }
