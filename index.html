@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#030817">
+<title>平安夜 · 一份圣诞礼物</title>
+<link rel="icon" href="data:,">
+<style>
+body{margin:0;background:#030817;color:#ffe6be;font:17px/1.8 'Songti SC','SimSun',serif;text-align:center}
+main{display:grid;place-content:center;min-height:100vh;min-height:100dvh;background:radial-gradient(ellipse at 50% 40%,#122945,transparent 60%)}
+svg{margin:auto;width:58px;filter:drop-shadow(0 0 16px #f8c37e)}p{letter-spacing:.12em;max-width:18em;margin:26px auto 16px}
+progress{appearance:none;width:160px;height:2px;border:0;margin:6px auto;background:#334359;color:#ffe0ae}progress::-webkit-progress-bar{background:#334359}progress::-webkit-progress-value{background:#ffe0ae}progress::-moz-progress-bar{background:#ffe0ae}
+button{margin:8px auto;padding:12px 28px;border:1px solid #f8d6ab55;color:inherit;background:none;border-radius:25px;font:inherit;cursor:pointer}
+</style>
+</head>
+<body><main>
+<svg viewBox="0 0 80 80" aria-hidden="true"><path fill="#ffe8c2" d="M40 0Q43 37 72 40Q43 42 40 80Q37 42 8 40Q37 37 40 0"/><path stroke="#ffe8c2" d="M21 21L59 59M21 59L59 21"/></svg>
+<p role="status">正在点亮星河</p><progress aria-label="加载进度" max="100" value="0"></progress>
+<button type="button" hidden onclick="location.reload()">重新加载</button>
+</main>
+<script>
+(async()=>{
+  const message=document.querySelector('p'),bar=document.querySelector('progress');
+  const fail=(text,retry=false)=>{message.textContent=text;bar.hidden=true;document.querySelector('button').hidden=!retry};
+  const storage='winter:'+location.pathname;
+  let token=location.hash.match(/^#k=([\w-]{43})$/)?.[1];
+  if(!token)try{token=sessionStorage.getItem(storage)}catch{}
+  if(!token)return fail('请用收到的完整链接打开这份礼物');
+  if(!window.crypto?.subtle)return fail('请复制完整链接，用手机或电脑的系统浏览器打开');
+  try{
+    const key=await crypto.subtle.importKey('raw',Uint8Array.from(atob(token.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0)),'AES-GCM',false,['decrypt']);
+    const sizes={"night.bin":9691517,"snow.bin":8044419,"sky.bin":12371613};let received=0;
+    async function unpack(file,track=false){
+      const response=await fetch(file,{credentials:'omit',referrerPolicy:'no-referrer'});
+      if(!response.ok)throw Error('Unavailable');
+      let data;
+      if(track&&response.body){
+        const reader=response.body.getReader();let index=0;data=new Uint8Array(sizes[file]);
+        while(true){const {done,value}=await reader.read();if(done)break;data.set(value,index);index+=value.length;received+=value.length;bar.value=98*received/(sizes['night.bin']+sizes['snow.bin']);}
+        if(index!==data.length)throw Error('Incomplete');
+      }else data=new Uint8Array(await response.arrayBuffer());
+      return crypto.subtle.decrypt({name:'AES-GCM',iv:data.subarray(0,12),additionalData:new TextEncoder().encode(file)},key,data.subarray(12));
+    }
+    const [page,sound]=await Promise.all([unpack('night.bin',true),unpack('snow.bin',true)]);
+    const url=URL.createObjectURL(new Blob([sound],{type:'audio/mpeg'}));
+    const html=new TextDecoder().decode(page).replace('AUDIO_OBJECT_URL',url);
+    try{sessionStorage.setItem(storage,token)}catch{}
+    document.open();
+    window.loadWinterVision=async()=>URL.createObjectURL(new Blob([await unpack('sky.bin')],{type:'text/javascript'}));
+    document.write(html);
+    document.close();
+  }catch(error){
+    if(error.name==='OperationError')fail('链接不完整或已更换，请重新打开收到的链接');
+    else fail('星光还在路上，请检查网络后重试',true);
+  }
+})();
+</script></body></html>
